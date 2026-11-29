@@ -1,0 +1,37 @@
+{
+  "info": {
+    "_postman_id": "91b85a27-b95a-445f-a9a4-29762eebdc55",
+    "name": "SplitEasy Week 3 API",
+    "description": "Auth, owner-isolated groups, and group expenses. Register/login first; scripts store the returned token and IDs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "secondToken", "value": "" },
+    { "key": "groupId", "value": "" },
+    { "key": "expenseId", "value": "" }
+  ],
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } },
+    { "name": "Auth", "item": [
+      { "name": "Register account", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().token);"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Aarav Example\",\n  \"email\": \"aarav@example.com\",\n  \"password\": \"change-this-password\"\n}" }, "url": "{{baseUrl}}/api/auth/register" } },
+      { "name": "Login", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"aarav@example.com\",\n  \"password\": \"change-this-password\"\n}" }, "url": "{{baseUrl}}/api/auth/login" } },
+      { "name": "Current user", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/auth/me" } },
+      { "name": "Wrong password returns 401", "event": [{ "listen": "test", "script": { "exec": ["pm.test('wrong password is rejected', () => pm.response.to.have.status(401));"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"aarav@example.com\",\n  \"password\": \"definitely-wrong-password\"\n}" }, "url": "{{baseUrl}}/api/auth/login" } },
+      { "name": "Register second account", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('secondToken', pm.response.json().token);"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Maya Example\",\n  \"email\": \"maya@example.com\",\n  \"password\": \"change-this-password\"\n}" }, "url": "{{baseUrl}}/api/auth/register" } },
+      { "name": "Missing token returns 401", "request": { "method": "GET", "url": "{{baseUrl}}/api/groups" } }
+    ] },
+    { "name": "Groups", "item": [
+      { "name": "Create group", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('groupId', pm.response.json()._id);"] } }], "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Weekend crew\",\n  \"members\": [\"Aarav\", \"Maya\", \"Rohan\"]\n}" }, "url": "{{baseUrl}}/api/groups" } },
+      { "name": "List my groups", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/groups" } },
+      { "name": "Second account cannot see my groups", "event": [{ "listen": "test", "script": { "exec": ["pm.test('second account has no access to first account groups', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array').that.is.empty; });"] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{secondToken}}" }], "url": "{{baseUrl}}/api/groups" } },
+      { "name": "Second account cannot open my group", "event": [{ "listen": "test", "script": { "exec": ["pm.test('foreign group returns 404', () => pm.response.to.have.status(404));"] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{secondToken}}" }], "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses" } },
+      { "name": "Add expense", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('expenseId', pm.response.json()._id);"] } }], "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"description\": \"Dinner\",\n  \"amount\": 1800,\n  \"paidBy\": \"Aarav\"\n}" }, "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses" } },
+      { "name": "List group expenses", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses" } },
+      { "name": "Update expense", "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"description\": \"Dinner updated\",\n  \"amount\": 1950,\n  \"paidBy\": \"Maya\"\n}" }, "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses/{{expenseId}}" } },
+      { "name": "Delete expense", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses/{{expenseId}}" } },
+      { "name": "Delete group", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/groups/{{groupId}}" } }
+    ] }
+  ]
+}
