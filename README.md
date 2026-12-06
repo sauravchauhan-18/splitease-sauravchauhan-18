@@ -32,13 +32,17 @@ SplitEasy is a full-stack shared-expense app. Create private groups, record shar
 
 ## Deployment
 
-The backend is configured for Render with [`render.yaml`](render.yaml). Connect the GitHub repository as a Blueprint, set `MONGODB_URI` and `CLIENT_URL`, and let Render generate `JWT_SECRET`. Set the Atlas Network Access rule to allow the Render service to connect; use a strong database user password.
+**Live app:** [spliteasy-sauravchauhan-18.vercel.app](https://spliteasy-sauravchauhan-18.vercel.app/)
 
-For Vercel, import the same repository and set the project root to `client`. Use the Vite preset and `dist` output directory. Set `VITE_API_URL` to the Render service base URL (for example, `https://spliteasy-api.onrender.com`, without a trailing slash), deploy, then set `CLIENT_URL` on Render to the exact Vercel site URL and redeploy the backend. The API health endpoint is `/api/health`.
+**Backend:** [spliteasy-api-uhb3.onrender.com](https://spliteasy-api-uhb3.onrender.com/)
+
+**Backend health:** [api/health](https://spliteasy-api-uhb3.onrender.com/api/health)
+
+The backend is configured for Render with [`render.yaml`](render.yaml). The live Render service uses MongoDB Atlas, a generated `JWT_SECRET`, and a `CLIENT_URL` value matching the Vercel app.
+
+For another Vercel deployment, import this repository with `client` as the project root, use the Vite preset and `dist` output directory, and set `VITE_API_URL` to the backend base URL without a trailing slash. Set the backend's `CLIENT_URL` to the exact frontend origin so the API accepts browser requests from that site.
 
 Render's free service can sleep when idle, so the first API request after a pause may take about a minute.
-
-**Deployment status:** The Render Blueprint is ready, but the live frontend and backend links still need to be added after connecting the Atlas, Render, and Vercel accounts. Capture the deployed app's group and Settle Up screens and add them here after deployment.
 
 ## API
 
