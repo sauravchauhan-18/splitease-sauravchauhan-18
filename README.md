@@ -32,7 +32,7 @@ SplitEasy is a full-stack shared-expense app. Create private groups, record shar
 
 ## Deployment
 
-**Live app:** [spliteasy-sauravchauhan-18.vercel.app](https://spliteasy-sauravchauhan-18.vercel.app/)
+**Live app:** [splitease-sauravchauhan-18.vercel.app](https://splitease-sauravchauhan-18.vercel.app/)
 
 **Backend:** [spliteasy-api-uhb3.onrender.com](https://spliteasy-api-uhb3.onrender.com/)
 
