@@ -36,6 +36,7 @@ export const api = {
     create: (data) => request('/groups', json('POST', data)),
     remove: (id) => request(`/groups/${id}`, { method: 'DELETE' }),
     expenses: (id) => request(`/groups/${id}/expenses`),
+    settlements: (id) => request(`/groups/${id}/settlements`),
     addExpense: (id, data) => request(`/groups/${id}/expenses`, json('POST', data)),
     updateExpense: (id, expenseId, data) => request(`/groups/${id}/expenses/${expenseId}`, json('PUT', data)),
     removeExpense: (id, expenseId) => request(`/groups/${id}/expenses/${expenseId}`, { method: 'DELETE' }),

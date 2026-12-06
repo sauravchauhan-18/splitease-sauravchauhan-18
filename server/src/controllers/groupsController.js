@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Expense from '../models/Expense.js';
 import Group from '../models/Group.js';
+import { calculateSettlements } from '../utils/calculateSettlements.js';
 
 const owner = (req) => ({ _id: req.params.id, owner: req.user.id });
 const validId = (id) => mongoose.isValidObjectId(id);
@@ -42,6 +43,15 @@ export async function listExpenses(req, res, next) {
     const group = await findOwnedGroup(req, res);
     if (!group) return;
     return res.json(await Expense.find({ group: group.id }).sort({ date: -1, createdAt: -1 }));
+  } catch (error) { return next(error); }
+}
+
+export async function getSettlements(req, res, next) {
+  try {
+    const group = await findOwnedGroup(req, res);
+    if (!group) return;
+    const expenses = await Expense.find({ group: group.id }).select('paidBy amount');
+    return res.json(calculateSettlements(group.members, expenses));
   } catch (error) { return next(error); }
 }
 

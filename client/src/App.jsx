@@ -1,25 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 
 const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value || 0);
 const id = (item) => item?._id || item?.id;
-
-function settle(members, expenses) {
-  const paid = new Map(members.map((name) => [name, 0]));
-  const total = expenses.reduce((sum, item) => { if (paid.has(item.paidBy)) paid.set(item.paidBy, paid.get(item.paidBy) + Number(item.amount)); return sum + Number(item.amount); }, 0);
-  const rows = members.map((name) => ({ name, balance: (paid.get(name) || 0) - (members.length ? total / members.length : 0) }));
-  const owes = rows.filter((x) => x.balance < -0.005).map((x) => ({ ...x, balance: -x.balance })).sort((a, b) => b.balance - a.balance);
-  const gets = rows.filter((x) => x.balance > 0.005).map((x) => ({ ...x })).sort((a, b) => b.balance - a.balance);
-  const transfers = [];
-  for (let d = 0, c = 0; d < owes.length && c < gets.length;) {
-    const amount = Math.min(owes[d].balance, gets[c].balance);
-    transfers.push({ from: owes[d].name, to: gets[c].name, amount });
-    owes[d].balance -= amount; gets[c].balance -= amount;
-    if (owes[d].balance < 0.005) d++;
-    if (gets[c].balance < 0.005) c++;
-  }
-  return { total, share: members.length ? total / members.length : 0, rows, transfers };
-}
 
 function Auth({ onAuth }) {
   const [registering, setRegistering] = useState(false);
@@ -50,6 +33,8 @@ function App() {
   const [groups, setGroups] = useState([]);
   const [activeGroup, setActiveGroup] = useState(null);
   const [expenses, setExpenses] = useState([]);
+  const [settlement, setSettlement] = useState(null);
+  const [settlementLoading, setSettlementLoading] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [memberNames, setMemberNames] = useState('');
   const [expense, setExpense] = useState({ description: '', amount: '', paidBy: '' });
@@ -65,8 +50,14 @@ function App() {
   }, [signOut]);
   const reloadGroups = useCallback(async () => setGroups(await api.groups.list()), []);
   useEffect(() => { if (user) reloadGroups().catch((e) => setError(e.message)); }, [user, reloadGroups]);
-  const openGroup = async (group) => { setError(''); setActiveGroup(group); setEditing(null); setExpense({ description: '', amount: '', paidBy: group.members[0] || '' }); try { setExpenses(await api.groups.expenses(id(group))); } catch (e) { setError(e.message); } };
-  const summary = useMemo(() => settle(activeGroup?.members || [], expenses), [activeGroup, expenses]);
+  const refreshGroupData = async (group) => {
+    setSettlementLoading(true);
+    try {
+      const [nextExpenses, nextSettlement] = await Promise.all([api.groups.expenses(id(group)), api.groups.settlements(id(group))]);
+      setExpenses(nextExpenses); setSettlement(nextSettlement);
+    } finally { setSettlementLoading(false); }
+  };
+  const openGroup = async (group) => { setError(''); setActiveGroup(group); setSettlement(null); setEditing(null); setExpense({ description: '', amount: '', paidBy: group.members[0] || '' }); try { await refreshGroupData(group); } catch (e) { setError(e.message); } };
 
   async function createGroup(event) {
     event.preventDefault(); setError(''); const members = [...new Map(memberNames.split(/[\n,]/).map((x) => x.trim()).filter(Boolean).map((x) => [x.toLowerCase(), x])).values()];
@@ -74,17 +65,17 @@ function App() {
   }
   async function deleteGroup(group) {
     if (!window.confirm(`Delete “${group.name}” and all its expenses?`)) return;
-    try { await api.groups.remove(id(group)); if (id(group) === id(activeGroup)) setActiveGroup(null); await reloadGroups(); } catch (e) { setError(e.message); }
+    try { await api.groups.remove(id(group)); if (id(group) === id(activeGroup)) { setActiveGroup(null); setSettlement(null); } await reloadGroups(); } catch (e) { setError(e.message); }
   }
   async function saveExpense(event) {
     event.preventDefault(); if (!activeGroup) return;
     const payload = { description: expense.description.trim(), amount: Number(expense.amount), paidBy: expense.paidBy };
     try {
       if (editing) await api.groups.updateExpense(id(activeGroup), editing, payload); else await api.groups.addExpense(id(activeGroup), payload);
-      setExpenses(await api.groups.expenses(id(activeGroup))); setExpense({ description: '', amount: '', paidBy: activeGroup.members[0] || '' }); setEditing(null);
+      await refreshGroupData(activeGroup); setExpense({ description: '', amount: '', paidBy: activeGroup.members[0] || '' }); setEditing(null);
     } catch (e) { setError(e.message); }
   }
-  async function removeExpense(item) { try { await api.groups.removeExpense(id(activeGroup), id(item)); setExpenses(await api.groups.expenses(id(activeGroup))); } catch (e) { setError(e.message); } }
+  async function removeExpense(item) { try { await api.groups.removeExpense(id(activeGroup), id(item)); await refreshGroupData(activeGroup); } catch (e) { setError(e.message); } }
 
   if (!ready) return <div className="auth-shell">Loading SplitEasy…</div>;
   if (!user) return <Auth onAuth={setUser} />;
@@ -104,7 +95,7 @@ function App() {
           <section className="card people-card"><div className="section-heading"><div><h2>The crew <span className="muted-count">{activeGroup.members.length} people</span></h2><p>Members in this group.</p></div></div><div className="people-list">{activeGroup.members.map((name, i) => <div className="person-chip" key={name}><span className="person-avatar" style={{ background: ['#e6f0df','#f9eadf','#e7eef8','#f0e9f7','#f8e9e9','#e5f1ef'][i] }}>{name.split(/\s+/).map((x) => x[0]).join('').slice(0,2).toUpperCase()}</span>{name}</div>)}</div></section>
           <div className="dashboard-grid"><section className="card expense-card"><div className="section-heading"><div><h2>Expenses <span className="muted-count">{expenses.length} items</span></h2><p>Every little thing, in one place.</p></div></div><form className="expense-form" onSubmit={saveExpense}><label className="field-label">WHAT WAS IT?</label><input className="input" value={expense.description} onChange={(e) => setExpense({ ...expense, description: e.target.value })} required maxLength="60" placeholder="Dinner"/><div className="form-row"><div className="field-grow"><label className="field-label">TOTAL AMOUNT</label><div className="money-input"><span>₹</span><input type="number" min="0.01" step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} required/></div></div><div className="field-grow"><label className="field-label">PAID BY</label><select className="input" value={expense.paidBy} onChange={(e) => setExpense({ ...expense, paidBy: e.target.value })}>{activeGroup.members.map((m) => <option key={m}>{m}</option>)}</select></div></div><button className="primary-button add-expense">{editing ? 'Save changes' : '＋ Add expense'}</button>{editing && <button className="cancel-edit" type="button" onClick={() => { setEditing(null); setExpense({ description: '', amount: '', paidBy: activeGroup.members[0] }); }}>Cancel</button>}</form>
             <div className="expense-list">{expenses.length ? expenses.map((item) => <div className="expense-row" key={id(item)}><div className="expense-symbol">▤</div><div className="expense-main"><div className="expense-name">{item.description}</div><div className="expense-meta">Paid by {item.paidBy} · {new Date(item.date).toLocaleDateString('en-IN')}</div></div><div className="expense-value">{money(item.amount)}</div><button className="edit-person" onClick={() => { setEditing(id(item)); setExpense({ description: item.description, amount: String(item.amount), paidBy: item.paidBy }); }}>✎</button><button className="delete-expense" onClick={() => removeExpense(item)}>×</button></div>) : <div className="empty-note">Your expenses will appear here.</div>}</div>
-          </section><section className="card balance-card"><div className="section-heading"><div><h2>The breakdown</h2><p>Everyone’s share, at a glance.</p></div></div><div className="total-block"><span className="field-label">TOTAL SPENT</span><div className="total-amount">{money(summary.total)}</div><span className="total-caption">Across {expenses.length} expenses</span></div><div className="shares-heading"><span>PERSON</span><span>SHARE</span></div>{summary.rows.map((row) => <div className="share-row" key={row.name}><div className="share-person">{row.name}<span className={`net-tag ${row.balance > .005 ? 'owed' : row.balance < -.005 ? 'owes' : ''}`}>{row.balance > .005 ? `gets back ${money(row.balance)}` : row.balance < -.005 ? `owes ${money(-row.balance)}` : 'all square'}</span></div><span className="share-value">{money(summary.share)}</span></div>)}<div className="settle-section"><div className="settle-title">SETTLE UP</div>{summary.transfers.length ? summary.transfers.map((t, i) => <div className="settle-row" key={i}><strong>{t.from}</strong><span>pays</span><strong>{t.to}</strong><span className="settle-amount">{money(t.amount)}</span></div>) : <div className="empty-note">Add expenses to see who owes whom.</div>}</div></section></div>
+          </section><section className="card balance-card settle-up-card"><div className="section-heading"><div><h2>Settle up</h2><p>Clear payments to get everyone even.</p></div><span className="balance-icon">↗</span></div><div className="total-block"><span className="field-label">TOTAL GROUP SPEND</span><div className="total-amount">{money(settlement?.total || 0)}</div><span className="total-caption">Equal share: {money(settlement?.share || 0)} per person</span></div><h3 className="settle-subheading">YOUR BALANCES</h3>{settlementLoading ? <div className="empty-note">Updating balances…</div> : settlement?.balances?.map((row) => <div className="share-row" key={row.name}><div className="share-person">{row.name}<span className={`net-tag ${row.balance > 0 ? 'owed' : row.balance < 0 ? 'owes' : ''}`}>{row.balance > 0 ? `gets back ${money(row.balance)}` : row.balance < 0 ? `owes ${money(-row.balance)}` : 'all settled'}</span></div><span className="share-value">{money(row.share)}</span></div>)}<div className="settle-section"><div className="settle-title">SUGGESTED PAYMENTS</div>{settlementLoading ? <div className="empty-note">Finding the fewest payments…</div> : settlement?.payments?.length ? settlement.payments.map((payment, i) => <p className="payment-sentence" key={`${payment.from}-${payment.to}-${i}`}><strong>{payment.from}</strong> pays <strong>{payment.to}</strong> <b>{money(payment.amount)}</b></p>) : <div className="empty-note">{settlement?.total ? 'Everyone is all settled. No payments are needed.' : 'No expenses yet. Add one to see who pays whom.'}</div>}</div><p className="balance-note"><span>ⓘ</span> Payments are rounded to the nearest paisa.</p></section></div>
         </>}
       </section>
     </main>

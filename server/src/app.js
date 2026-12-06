@@ -5,7 +5,7 @@ import groupsRoutes from './routes/groupsRoutes.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
 const app = express();
-const origins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+const origins = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);

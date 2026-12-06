@@ -1,8 +1,8 @@
 {
   "name": "spliteasy",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Week 3 MERN milestone for SplitEasy",
+  "description": "Week 4 MERN milestone for SplitEasy",
   "workspaces": [
     "client",
     "server"
@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "concurrently -k -n api,client -c green,cyan \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "start": "npm run start --workspace=server",
-    "build": "npm run build --workspace=client"
+    "build": "npm run build --workspace=client",
+    "test": "npm test --workspace=server"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
